@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>BTC Order Flow Terminal · V1.5 Dual Engine</title>
+<style>
+:root{color-scheme:dark;--bg:#080d19;--panel:#111a2b;--line:#26334a;--muted:#91a0b8;--text:#eef4ff;--blue:#2496ff;--red:#ff5364;--green:#37d6a0}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1222,#070b14);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+main{max-width:900px;margin:0 auto;padding:16px 0 30px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px}
+h1{font-size:19px;margin:0 0 4px}.sub{font-size:12px;color:var(--muted)}
+.pill{border:1px solid var(--line);border-radius:99px;padding:7px 10px;font-size:12px;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8792a5;margin-right:6px}
+.connected .dot{background:var(--green);box-shadow:0 0 9px var(--green)}.disconnected .dot{background:var(--red)}
+.panel,.metric,.pricebox{background:rgba(17,26,43,.95);border:1px solid var(--line);border-radius:15px}
+.pricebox{padding:14px;margin-bottom:10px}.price-label,.metric .label{font-size:11px;color:var(--muted)}
+.price{font-size:29px;font-weight:750;letter-spacing:-1px;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.metric{padding:11px}.metric .value{font-size:17px;font-weight:700;margin-top:6px;overflow-wrap:anywhere}
+.buy{color:var(--blue)}.sell{color:var(--red)}.positive{color:var(--blue)}.negative{color:var(--red)}
+.panel{padding:12px;margin-bottom:10px}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+h2{font-size:14px;margin:0}.hint{font-size:11px;color:var(--muted)}
+.zone-list{display:flex;flex-direction:column;gap:8px}.zone-card{background:#0b1424;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:10px;padding:10px}.zone-card.sell-zone{border-left-color:var(--red)}.zone-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;font-weight:750}.zone-meta{font-size:11px;color:var(--muted);line-height:1.5;margin-top:5px}.zone-state{font-size:10px;border:1px solid var(--line);border-radius:99px;padding:3px 7px;white-space:nowrap}.zone-card.broken{opacity:.62;border-left-color:#778399}.zone-empty{font-size:12px;color:var(--muted);padding:8px 0}
+.legend{display:flex;gap:13px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin:5px 0 9px}
+.legend b{font-weight:700}.swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+#liveChart{width:100%;height:470px;background:#0b1424;border:1px solid #24334b;border-radius:10px;overflow:hidden}.chart-toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.chart-tag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:5px 8px}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted)}
+select,.btn{border:1px solid var(--line);background:#1a2941;color:var(--text);border-radius:9px;padding:9px 10px;font-size:12px}
+.btn{font-weight:650}.actions{display:flex;gap:7px;flex-wrap:wrap}
+.tape{display:flex;flex-direction:column;max-height:260px;overflow:auto}
+.trade{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:7px;padding:8px 1px;border-top:1px solid rgba(38,51,74,.7);font-variant-numeric:tabular-nums;font-size:11px}
+.trade:first-child{border-top:0}.trade span:last-child{text-align:right}
+.note{font-size:11px;line-height:1.5;color:var(--muted)}
+.mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.mini-metric{background:#0b1424;border:1px solid var(--line);border-radius:10px;padding:9px}
+.mini-metric .label{font-size:10px;color:var(--muted)}
+.mini-metric .value{font-size:14px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}
+.recording{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.recording .btn.active{border-color:var(--green);color:var(--green)}
+.recording .btn:disabled{opacity:.4}
+footer{font-size:10px;color:var(--muted);line-height:1.5;padding:2px 3px}
+.signal-main{font-size:18px;font-weight:800;margin:3px 0 5px}.signal-history{display:flex;flex-direction:column;gap:5px}.signal-row{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-top:1px solid rgba(38,51,74,.7);font-size:11px}.signal-row span{text-align:right;color:var(--muted)}.signal-long{border-color:var(--green);color:var(--green)}.signal-short{border-color:var(--red);color:var(--red)}
+#liveChart{height:570px}.engine2-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.engine2-card{background:#0b1424;border:1px solid var(--line);border-radius:10px;padding:9px}.engine2-card .label{font-size:10px;color:var(--muted)}.engine2-card .value{font-size:14px;font-weight:750;margin-top:5px}.abs-event{padding:8px 2px;border-top:1px solid rgba(38,51,74,.7);font-size:11px;display:flex;justify-content:space-between;gap:8px}.abs-event span:last-child{color:var(--muted);text-align:right}
+@media(min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.pricebox{display:flex;align-items:center;justify-content:space-between}.price{font-size:32px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>BTC ORDER FLOW TERMINAL · V1.5</h1><div class="sub">Absorción · Retesteo · Confirmación · BTCUSDT Perpetual</div></div>
+ <div id="status" class="pill disconnected"><span class="dot"></span><span id="statusText">Conectando…</span></div>
+</header>
+<section class="pricebox">
+ <div><div class="price-label">Último precio ejecutado · USDT</div><div class="price" id="price">—</div></div>
+ <div class="sub" id="lastTime">Esperando operaciones reales…</div>
+</section>
+<section class="grid">
+ <div class="metric"><div class="label">Compra agresora · BTC</div><div class="value buy" id="buyQty">0.000000</div></div>
+ <div class="metric"><div class="label">Venta agresora · BTC</div><div class="value sell" id="sellQty">0.000000</div></div>
+ <div class="metric"><div class="label">Delta neto · BTC</div><div class="value" id="delta">0.000000</div></div>
+ <div class="metric"><div class="label">Mensajes aggTrade</div><div class="value" id="groups">0</div></div>
+ <div class="metric"><div class="label">CVD de sesión · BTC</div><div class="value" id="cvdSession">0.000000</div></div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Flujo de los últimos 15 minutos</h2><span class="hint">Ventana móvil</span></div>
+ <div class="mini-grid">
+  <div class="mini-metric"><div class="label">COMPRAS · BTC</div><div class="value buy" id="buy15">0.000000</div></div>
+  <div class="mini-metric"><div class="label">VENTAS · BTC</div><div class="value sell" id="sell15">0.000000</div></div>
+  <div class="mini-metric"><div class="label">DELTA · BTC</div><div class="value" id="delta15">0.000000</div></div>
+ </div>
+ <div class="note" style="margin-top:8px">Estas cifras y el gráfico usan la misma ventana móvil de 15 minutos. El CVD es delta acumulado desde que abriste o reiniciaste la sesión.</div>
+ <div class="mini-grid" style="margin-top:8px">
+  <div class="mini-metric"><div class="label">BIG BUY · BTC</div><div class="value buy" id="bigBuySession">0.000000</div></div>
+  <div class="mini-metric"><div class="label">BIG SELL · BTC</div><div class="value sell" id="bigSellSession">0.000000</div></div>
+  <div class="mini-metric"><div class="label">UMBRAL BIG TRADE · BTC</div><div class="value" id="bigThreshold">0.0100</div></div>
+ </div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Registro de operaciones</h2><span class="hint" id="recordStatus">Grabación activa</span></div>
+ <div class="recording"><button class="btn active" id="recordToggle">Pausar grabación</button><select id="exportType"><option value="all">CSV completo</option><option value="trades">Operaciones aggTrade</option><option value="bars">Velas de 1 minuto</option><option value="zones">Zonas de absorción</option><option value="signals">Señales LONG/SHORT</option></select><button class="btn" id="exportCsv" disabled>Exportar CSV</button></div>
+ <div class="hint" id="recordCount" style="margin-top:8px">0 mensajes guardados</div>
+ <div class="note" id="exportNote" style="margin-top:7px">En iPhone se intentará abrir Compartir para guardar el CSV en Archivos. Operaciones: hasta 100.000 mensajes por sesión.</div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Zonas históricas de absorción</h2><span class="hint" id="zoneSummary">0 activas · 0 rotas</span></div>
+ <div class="mini-grid" style="margin-bottom:9px">
+  <div class="mini-metric"><div class="label">ABSORCIÓN COMPRADORA</div><div class="value buy" id="buyZones">0</div></div>
+  <div class="mini-metric"><div class="label">ABSORCIÓN VENDEDORA</div><div class="value sell" id="sellZones">0</div></div>
+  <div class="mini-metric"><div class="label">RETESTEOS</div><div class="value" id="zoneRetests">0</div></div>
+  <div class="mini-metric"><div class="label">SEGUNDAS ABSORCIONES</div><div class="value" id="retestAbsorptions">0</div></div>
+ </div>
+ <div class="note" style="margin-bottom:9px">Zonas guardadas en este dispositivo. Permanecen activas hasta que una vela de 1 minuto cierre fuera del límite de invalidación. Una mecha por sí sola no rompe la zona. La segunda absorción requiere agresión contraria, al menos un Big Trade y poco desplazamiento.</div>
+ <div id="zoneList" class="zone-list"><div class="zone-empty">Esperando suficientes datos para evaluar absorción…</div></div>
+ <div class="actions" style="margin-top:9px"><button class="btn" id="clearZones">Borrar historial de zonas</button></div>
+</section>
+<section class="panel" id="signalPanel">
+ <div class="panelhead"><h2>Confirmación de entrada</h2><span class="zone-state" id="signalStatus">NO ENTRY</span></div>
+ <div id="signalDetail"><div class="signal-main">Sin entrada confirmada</div></div>
+ <div class="panelhead" style="margin-top:12px"><h2>Historial de señales</h2><span class="hint" id="signalCount">0 señales</span></div>
+ <div id="signalHistory" class="signal-history"><div class="note">Todavía no hay señales confirmadas.</div></div>
+ <div class="actions" style="margin-top:9px"><button class="btn" id="clearSignals">Borrar historial de señales</button></div>
+ <div class="note" style="margin-top:8px">LONG/SHORT solo aparece después de retesteo, segunda absorción y ruptura del máximo/mínimo del retesteo con delta, CVD y Big Trade a favor. La señal es informativa; no ejecuta órdenes.</div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Gráfico de mercado · BTCUSDT Perpetual</h2><span class="hint">Datos en directo de Binance</span></div>
+ <div class="chart-toolbar"><span class="chart-tag">1 MIN</span><span class="chart-tag">VELAS AGGTRADE</span><span class="chart-tag">VOLUMEN</span><span class="chart-tag">DELTA EN PANEL INFERIOR</span><span class="chart-tag">BIG TRADES EN VELAS</span><span class="chart-tag" id="chartFeedStatus">Iniciando gráfico…</span></div>
+ <div id="liveChart" role="img" aria-label="Gráfico de velas BTCUSDT con volumen y zonas de absorción"></div>
+ <div class="note" id="chartNote">Motor 1: zonas y señales originales. Motor 2: absorción fuerte independiente, marcadores Big Trade y delta por vela. El historial visual descargado no alimenta ninguno de los dos motores.</div>
+</section>
+<section class="panel" id="independentEnginePanel">
+ <div class="panelhead"><h2>Motor 2 · Absorción fuerte + Big Trades + Delta</h2><span class="zone-state">INDEPENDIENTE</span></div>
+ <div class="engine2-grid">
+  <div class="engine2-card"><div class="label">ABSORCIONES FUERTES</div><div class="value" id="strongAbsCount">0</div></div>
+  <div class="engine2-card"><div class="label">BIG TRADES DETECTADOS</div><div class="value" id="bigMarkerCount">0</div></div>
+  <div class="engine2-card"><div class="label">DELTA VELA ACTUAL · BTC</div><div class="value" id="engine2Delta">0.000000</div></div>
+ </div>
+ <div class="note" style="margin-top:8px">Este motor no genera entradas ni modifica las señales del Motor 1. Marca absorciones fuertes con su propio umbral, pinta cada Big Trade en la vela y dibuja el delta por minuto en un panel inferior del gráfico.</div>
+ <div class="panelhead" style="margin-top:12px"><h2>Últimas absorciones fuertes</h2><span class="hint">Motor 2</span></div>
+ <div id="strongAbsList"><div class="note">Esperando velas completas en directo…</div></div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Operaciones agregadas recientes</h2><span class="hint">Más recientes primero</span></div>
+ <div class="trade" style="color:var(--muted);border:0;padding-top:0"><span>AGRESOR</span><span>PRECIO (USDT)</span><span>CANTIDAD (BTC)</span></div>
+ <div class="tape" id="tape"><div class="note">Esperando datos del mercado…</div></div>
+</section>
+<section class="panel">
+ <div class="panelhead"><h2>Conexión</h2><div class="actions"><button class="btn" id="connect">Conectar</button><button class="btn" id="reset">Reiniciar</button></div></div>
+ <div class="note" id="connectionNote">Conexión pública; no requiere cuenta ni claves API. No se envían órdenes.</div>
+</section>
+<footer>
+Fuente: Binance USDⓈ-M Futures WebSocket, canal btcusdt@aggTrade. Azul = comprador agresor (m=false); rojo = vendedor agresor (m=true). Un aggTrade puede agrupar varias ejecuciones del mismo taker; por tanto, “Big Trade” significa aggTrade de tamaño alto, no una orden individual identificada. Las velas se construyen con operaciones recibidas en directo; no se descarga historial anterior. Los dos motores de absorción y los umbrales de Big Trade son heurísticos experimentales e independientes. El Motor 2 requiere al menos 20 velas de flujo en vivo para establecer su referencia; las 500 velas descargadas no alimentan sus cálculos. Las zonas y señales se guardan localmente; las operaciones/velas de sesión se conservan en memoria y deben exportarse. La app no envía órdenes ni garantiza resultados. Datos de BTCUSDT Binance, no del futuro NQ del CME.
+</footer>
+</main>
+<script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(() => {
+ const URL="wss://fstream.binance.com/market/ws/btcusdt@aggTrade";
+ const $=id=>document.getElementById(id);
+ const chartHost=$("liveChart");
+ let chart=null,candleSeries=null,volumeSeries=null,deltaSeries=null,zoneLines=[],strongZoneLines=[],bigTradeMarkerApi=null,bigTradeMarkers=[];
+ function initLiveChart(){
+  if(!window.LightweightCharts){$("chartFeedStatus").textContent="No cargó la biblioteca del gráfico";return;}
+  const L=window.LightweightCharts;
+  chart=L.createChart(chartHost,{width:chartHost.clientWidth,height:470,layout:{background:{type:L.ColorType.Solid,color:"#0b1424"},textColor:"#91a0b8",attributionLogo:true},grid:{vertLines:{color:"rgba(145,160,184,.08)"},horzLines:{color:"rgba(145,160,184,.10)"}},rightPriceScale:{borderColor:"#26334a"},timeScale:{borderColor:"#26334a",timeVisible:true,secondsVisible:false},crosshair:{vertLine:{color:"#61728d",labelBackgroundColor:"#26334a"},horzLine:{color:"#61728d",labelBackgroundColor:"#26334a"}}});
+  candleSeries=chart.addSeries(L.CandlestickSeries,{upColor:"#37d6a0",downColor:"#ff5364",borderUpColor:"#37d6a0",borderDownColor:"#ff5364",wickUpColor:"#37d6a0",wickDownColor:"#ff5364",priceLineVisible:true});
+  volumeSeries=chart.addSeries(L.HistogramSeries,{priceFormat:{type:"volume"},priceScaleId:"volume",lastValueVisible:false,priceLineVisible:false},1);
+  chart.priceScale("volume").applyOptions({scaleMargins:{top:.82,bottom:0},borderVisible:false});
+  deltaSeries=chart.addSeries(L.HistogramSeries,{priceFormat:{type:"volume"},lastValueVisible:false,priceLineVisible:false,base:0},2);
+  chart.panes()[2]?.setHeight(105);
+  if(L.createSeriesMarkers)bigTradeMarkerApi=L.createSeriesMarkers(candleSeries,[]);
+  const ro=new ResizeObserver(entries=>{for(const e of entries){if(chart)chart.applyOptions({width:Math.max(320,Math.floor(e.contentRect.width))});}});ro.observe(chartHost);
+  $("chartFeedStatus").textContent="Gráfico listo · conectando datos";syncZoneLines();loadVisualHistory();
+ }
+ async function loadVisualHistory(){
+  try{const r=await fetch("https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=500");if(!r.ok)throw new Error("HTTP "+r.status);const rows=await r.json();if(!Array.isArray(rows)||!candleSeries)return;
+   const candles=rows.map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}));
+   const vols=rows.map(k=>({time:Math.floor(k[0]/1000),value:+k[5],color:+k[4]>=+k[1]?"rgba(55,214,160,.45)":"rgba(255,83,100,.45)"}));
+   candleSeries.setData(candles);volumeSeries.setData(vols);if(deltaSeries)deltaSeries.setData([]);chart.timeScale().fitContent();syncZoneLines();syncStrongZoneLines();$("chartFeedStatus").textContent="500 velas de contexto · aggTrade en directo";
+  }catch(e){$("chartFeedStatus").textContent="Historial no disponible · esperando flujo en vivo";}
+ }
+ function updateLiveChart(bar){if(!candleSeries||!bar)return;const time=Math.floor(bar.minute/1000);candleSeries.update({time,open:bar.open,high:bar.high,low:bar.low,close:bar.close});volumeSeries.update({time,value:bar.volume,color:bar.delta>=0?"rgba(55,214,160,.48)":"rgba(255,83,100,.48)"});if(deltaSeries)deltaSeries.update({time,value:bar.delta,color:bar.delta>=0?"#2496ff":"#ff5364"});}
+ function addBigTradeMarker(trade){if(!bigTradeMarkerApi)return;const time=Math.floor(trade.time/1000);bigTradeMarkers.push({time,position:trade.side==="BUY"?"belowBar":"aboveBar",color:trade.side==="BUY"?"#2496ff":"#ff5364",shape:trade.side==="BUY"?"arrowUp":"arrowDown",text:(trade.side==="BUY"?"B ":"S ")+fmt(trade.qty,3)});if(bigTradeMarkers.length>1500)bigTradeMarkers=bigTradeMarkers.slice(-1500);bigTradeMarkers.sort((a,b)=>a.time-b.time);try{bigTradeMarkerApi.setMarkers(bigTradeMarkers);}catch(e){}}
+ function syncStrongZoneLines(){if(!candleSeries)return;for(const line of strongZoneLines){try{candleSeries.removePriceLine(line);}catch(e){}}strongZoneLines=[];strongAbsZones.filter(z=>z.active).forEach(z=>{const color=z.type==="BUY"?"#2496ff":"#ff9f43";strongZoneLines.push(candleSeries.createPriceLine({price:z.low,color,lineWidth:2,lineStyle:0,axisLabelVisible:true,title:z.type==="BUY"?"M2 ABS BUY":"M2 ABS SELL"}));strongZoneLines.push(candleSeries.createPriceLine({price:z.high,color,lineWidth:2,lineStyle:0,axisLabelVisible:true,title:z.type==="BUY"?"M2 BUY H":"M2 SELL H"}));});}
+ function renderStrongAbs(){$("strongAbsCount").textContent=strongAbsZones.length;$("bigMarkerCount").textContent=bigTradeMarkers.length;const box=$("strongAbsList");box.replaceChildren();strongAbsZones.slice(-8).reverse().forEach(z=>{const row=document.createElement("div");row.className="abs-event";const a=document.createElement("strong");a.className=z.type==="BUY"?"buy":"sell";a.textContent=(z.type==="BUY"?"ABSORCIÓN COMPRADORA":"ABSORCIÓN VENDEDORA")+" · "+fmt(z.low,1)+"–"+fmt(z.high,1);const b=document.createElement("span");b.textContent=fmt(z.aggrVol,3)+" BTC · "+new Date(z.time).toLocaleTimeString();row.append(a,b);box.append(row);});if(!strongAbsZones.length){const e=document.createElement("div");e.className="note";e.textContent="Aún no hay absorciones fuertes confirmadas por el Motor 2.";box.append(e);}}
+ function syncZoneLines(){if(!candleSeries)return;for(const line of zoneLines){try{candleSeries.removePriceLine(line);}catch(e){}}zoneLines=[];zones.filter(z=>z.status!=="BROKEN").forEach(z=>{const color=z.type==="BUY"?"#37d6a0":"#ff5364";zoneLines.push(candleSeries.createPriceLine({price:z.low,color,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:z.type==="BUY"?"ABS BUY L":"ABS SELL L"}));zoneLines.push(candleSeries.createPriceLine({price:z.high,color,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:z.type==="BUY"?"ABS BUY H":"ABS SELL H"}));});}
+ let ws=null,retry=null,retryDelay=1500,manualClose=false;
+ let buy=0,sell=0,groups=0,lastPrice=0,cvd=0,bigBuySession=0,bigSellSession=0;
+ const levels=new Map(),recent=[],windowTrades=[],rawTrades=[];
+ const ZONE_KEY="btc_orderflow_absorption_zones_v13";
+ const SIGNAL_KEY="btc_orderflow_signals_v13";
+ let zones=[],signals=[];
+ let currentBar=null;
+ const completedBars=[];
+ const strongAbsZones=[],engine2Bars=[],engine2BigTrades=[];
+ const BAR_HISTORY=20,MAX_BARS=5000,MAX_SIGNALS=500,MAX_ZONES=250;
+ const minuteMs=60000;
+ let recording=true,bigTradeThreshold=0.01;
+ const tradeSizeSample=[];
+ const MAX_RAW_TRADES=100000;
+ const fmt=(n,d=6)=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+ try{
+  const current=localStorage.getItem(ZONE_KEY);
+  const saved=JSON.parse(current||localStorage.getItem("btc_orderflow_absorption_zones_v12")||"[]");
+  if(Array.isArray(saved))zones=saved.map(z=>({...z,retestAbsorptions:z.retestAbsorptions||0,setup:z.setup||null,signalUsed:!!z.signalUsed})).slice(-MAX_ZONES);
+  if(!current&&zones.length)localStorage.setItem(ZONE_KEY,JSON.stringify(zones));
+ }catch(e){zones=[];}
+ try{const saved=JSON.parse(localStorage.getItem(SIGNAL_KEY)||"[]");if(Array.isArray(saved))signals=saved.slice(-MAX_SIGNALS);}catch(e){signals=[];}
+ function setStatus(state,text){$("status").className="pill "+state;$("statusText").textContent=text;}
+ function renderTotals(){
+  const d=buy-sell;
+  $("buyQty").textContent=fmt(buy);$("sellQty").textContent=fmt(sell);
+  $("delta").textContent=(d>0?"+":"")+fmt(d);
+  $("delta").className="value "+(d>0?"positive":d<0?"negative":"");
+  $("groups").textContent=groups.toLocaleString("en-US");
+  $("cvdSession").textContent=(cvd>0?"+":"")+fmt(cvd);
+  $("cvdSession").className="value "+(cvd>0?"positive":cvd<0?"negative":"");
+  $("bigBuySession").textContent=fmt(bigBuySession);
+  $("bigSellSession").textContent=fmt(bigSellSession);
+  $("bigThreshold").textContent=fmt(bigTradeThreshold,4);
+  renderWindowStats();
+ }
+ function renderWindowStats(){
+  const cutoff=Date.now()-15*minuteMs;
+  while(windowTrades.length&&windowTrades[0].time<cutoff)windowTrades.shift();
+  let wb=0,ws=0;
+  for(const tr of windowTrades){if(tr.side==="BUY")wb+=tr.qty;else ws+=tr.qty;}
+  const wd=wb-ws;
+  $("buy15").textContent=fmt(wb);$("sell15").textContent=fmt(ws);
+  $("delta15").textContent=(wd>0?"+":"")+fmt(wd);
+  $("delta15").className="value "+(wd>0?"positive":wd<0?"negative":"");
+  $("recordCount").textContent=rawTrades.length.toLocaleString("en-US")+" mensajes guardados";
+  $("recordStatus").textContent=recording?"Grabación activa":"Grabación pausada";
+  $("recordToggle").textContent=recording?"Pausar grabación":"Reanudar grabación";
+  $("recordToggle").classList.toggle("active",recording);
+  $("exportCsv").disabled=!hasExportData($("exportType").value);
+ }
+ function hasExportData(kind){
+  if(kind==="trades")return rawTrades.length>0;
+  if(kind==="bars")return completedBars.length>0;
+  if(kind==="zones")return zones.length>0;
+  if(kind==="signals")return signals.length>0;
+  return rawTrades.length+completedBars.length+zones.length+signals.length>0;
+ }
+ function persistZones(){try{localStorage.setItem(ZONE_KEY,JSON.stringify(zones.slice(-MAX_ZONES)));}catch(e){$("connectionNote").textContent="No se pudo guardar el historial local de zonas; exporta el CSV para conservarlo.";}}
+ function persistSignals(){try{localStorage.setItem(SIGNAL_KEY,JSON.stringify(signals.slice(-MAX_SIGNALS)));}catch(e){$("connectionNote").textContent="No se pudo guardar el historial local de señales; exporta el CSV.";}}
+ function renderZones(){
+  const active=zones.filter(z=>z.status!=="BROKEN"),broken=zones.length-active.length;
+  const buys=zones.filter(z=>z.type==="BUY").length,sells=zones.filter(z=>z.type==="SELL").length;
+  const retests=zones.reduce((n,z)=>n+(z.retests||0),0);
+  const absorptions=zones.reduce((n,z)=>n+(z.retestAbsorptions||0),0);
+  $("zoneSummary").textContent=active.length+" activas · "+broken+" rotas";
+  $("buyZones").textContent=buys;$("sellZones").textContent=sells;$("zoneRetests").textContent=retests;
+  $("retestAbsorptions").textContent=absorptions;
+  const list=$("zoneList");list.replaceChildren();
+  const ordered=[...zones].sort((a,b)=>b.createdAt-a.createdAt).slice(0,30);
+  if(!ordered.length){const e=document.createElement("div");e.className="zone-empty";e.textContent="Aún no hay zonas. Se necesitan 20 velas completas de referencia y una señal de absorción.";list.append(e);return;}
+  ordered.forEach(z=>{
+   const card=document.createElement("div");card.className="zone-card "+(z.type==="SELL"?"sell-zone ":"")+(z.status==="BROKEN"?"broken":"");
+   const top=document.createElement("div");top.className="zone-top";
+   const name=document.createElement("span");name.textContent=(z.type==="BUY"?"ABSORCIÓN COMPRADORA":"ABSORCIÓN VENDEDORA")+" · "+fmt(z.low,1)+" – "+fmt(z.high,1);
+   const state=document.createElement("span");state.className="zone-state";
+   state.textContent=z.status==="BROKEN"?"ZONA ROTA":z.setup?(z.setup.direction+" · ESPERANDO"):z.testing?"EN RETESTEO":"ACTIVA";
+   top.append(name,state);
+   const meta=document.createElement("div");meta.className="zone-meta";
+   meta.textContent="Creada: "+new Date(z.createdAt).toLocaleString()+" · Vol. agresor: "+fmt(z.aggrVol,3)+" BTC · Eficiencia: "+fmt(z.efficiency,4)+" · Retesteos: "+(z.retests||0)+" · 2ª absorción: "+(z.retestAbsorptions||0)+(z.lastRetest?" · Último retesteo: "+new Date(z.lastRetest).toLocaleTimeString():"")+(z.setup?" · Gatillo: "+fmt(z.setup.trigger,2):"")+(z.brokenAt?" · Rota: "+new Date(z.brokenAt).toLocaleString():"");
+   card.append(top,meta);list.append(card);
+  });
+  syncZoneLines();
+ }
+ function renderSignals(){
+  const latest=signals.length?signals[signals.length-1]:null;
+  const pending=zones.filter(z=>z.status!=="BROKEN"&&z.setup).length;
+  const fresh=latest&&Date.now()-latest.timestamp<2*minuteMs;
+  let status="NO ENTRY";
+  if(fresh)status=latest.direction+" CONFIRMADO";
+  else if(pending)status="ESPERANDO CONFIRMACIÓN";
+  $("signalStatus").textContent=status;
+  $("signalStatus").className="zone-state "+(fresh?(latest.direction==="LONG"?"signal-long":"signal-short"):"");
+  const detail=$("signalDetail");detail.replaceChildren();
+  if(fresh){
+   const line=document.createElement("div");line.className="signal-main "+(latest.direction==="LONG"?"buy":"sell");
+   line.textContent=latest.direction+" · "+fmt(latest.price,2)+" USDT";
+   const meta=document.createElement("div");meta.className="zone-meta";
+   meta.textContent="Confirmada: "+new Date(latest.timestamp).toLocaleString()+" · Invalida bajo/encima de "+fmt(latest.invalidation,2)+" · Delta vela: "+fmt(latest.delta,4)+" BTC · Big Trades: "+latest.bigTradeCount;
+   detail.append(line,meta);
+  }else{
+   const line=document.createElement("div");line.className="signal-main";line.textContent=pending?pending+" zona(s) esperando ruptura de confirmación":"Sin entrada confirmada";detail.append(line);
+   if(latest){const meta=document.createElement("div");meta.className="zone-meta";meta.textContent="Última señal: "+latest.direction+" a "+fmt(latest.price,2)+" · "+new Date(latest.timestamp).toLocaleString();detail.append(meta);}
+  }
+  const hist=$("signalHistory");hist.replaceChildren();
+  [...signals].slice(-8).reverse().forEach(s=>{const row=document.createElement("div");row.className="signal-row";const side=document.createElement("strong");side.className=s.direction==="LONG"?"buy":"sell";side.textContent=s.direction;const info=document.createElement("span");info.textContent=fmt(s.price,2)+" · "+new Date(s.timestamp).toLocaleTimeString()+" · "+s.zoneId;row.append(side,info);hist.append(row);});
+  if(!signals.length){const e=document.createElement("div");e.className="note";e.textContent="Todavía no hay señales confirmadas.";hist.append(e);}
+  $("signalCount").textContent=signals.length+" señales";
+ }
+ function updateBigThreshold(q){
+  tradeSizeSample.push(q);if(tradeSizeSample.length>500)tradeSizeSample.shift();
+  if(tradeSizeSample.length>=50){const sorted=[...tradeSizeSample].sort((a,b)=>a-b);const ix=Math.floor((sorted.length-1)*0.90);bigTradeThreshold=Math.max(0.01,sorted[ix]);}
+ }
+ function makeBar(t,p,q,isBuy,isBig){
+  const minute=Math.floor(t/minuteMs)*minuteMs;
+  if(currentBar&&minute>currentBar.minute){finalizeBar(currentBar);currentBar=null;}
+  if(currentBar&&minute<currentBar.minute)return;
+  if(!currentBar)currentBar={minute,open:p,high:p,low:p,close:p,buy:0,sell:0,volume:0,bigBuy:0,bigSell:0,bigBuyCount:0,bigSellCount:0,tradeCount:0,delta:0,cvd};
+  currentBar.high=Math.max(currentBar.high,p);currentBar.low=Math.min(currentBar.low,p);currentBar.close=p;currentBar.volume+=q;currentBar.tradeCount++;
+  if(isBuy){currentBar.buy+=q;if(isBig){currentBar.bigBuy+=q;currentBar.bigBuyCount++;}}
+  else{currentBar.sell+=q;if(isBig){currentBar.bigSell+=q;currentBar.bigSellCount++;}}
+  currentBar.delta=currentBar.buy-currentBar.sell;currentBar.cvd=cvd;
+ }
+ function evaluateIndependentEngine(bar){
+  // Independent rolling baseline: 30 completed one-minute bars, separate from Motor 1.
+  const prior=engine2Bars.slice(-30);
+  if(prior.length>=20){
+   const avgBuy=prior.reduce((a,b)=>a+b.buy,0)/prior.length;
+   const avgSell=prior.reduce((a,b)=>a+b.sell,0)/prior.length;
+   const avgEff=prior.reduce((a,b)=>a+b.efficiency,0)/prior.length;
+   const lowEfficiency=bar.efficiency<avgEff*0.60;
+   const closePos=bar.closePos;
+   const buyAbs=bar.sell>=Math.max(avgSell*2.0,0.02)&&bar.sell>=bar.buy*1.35&&lowEfficiency&&closePos>=0.68;
+   const sellAbs=bar.buy>=Math.max(avgBuy*2.0,0.02)&&bar.buy>=bar.sell*1.35&&lowEfficiency&&closePos<=0.32;
+   if(buyAbs||sellAbs){
+    const type=buyAbs?"BUY":"SELL",width=Math.max((bar.high-bar.low)*0.30,3);
+    const low=type==="BUY"?bar.low:bar.high-width,high=type==="BUY"?bar.low+width:bar.high;
+    const duplicate=strongAbsZones.some(z=>z.type===type&&Math.abs(z.time-bar.minute)<10*minuteMs&&Math.max(low,z.low)<=Math.min(high,z.high));
+    if(!duplicate){strongAbsZones.push({type,low,high,time:bar.minute,aggrVol:type==="BUY"?bar.sell:bar.buy,efficiency:bar.efficiency,active:true});if(strongAbsZones.length>200)strongAbsZones.shift();renderStrongAbs();syncStrongZoneLines();}
+   }
+  }
+  engine2Bars.push({...bar});if(engine2Bars.length>1000)engine2Bars.shift();
+ }
+ function finalizeBar(bar){
+  if(!bar||bar.volume<=0)return;
+  const range=Math.max(bar.high-bar.low,0.01),eff=range/bar.volume;
+  bar.efficiency=eff;bar.delta=bar.buy-bar.sell;bar.closePos=(bar.close-bar.low)/range;
+  evaluateIndependentEngine(bar);
+  const prior=completedBars.slice(-BAR_HISTORY);
+  if(prior.length>=BAR_HISTORY)detectInitialAbsorption(bar,prior,eff);
+  processZonesWithBar(bar,prior);
+  completedBars.push({...bar});if(completedBars.length>MAX_BARS)completedBars.shift();
+  persistZones();persistSignals();renderZones();renderSignals();renderWindowStats();
+ }
+ function detectInitialAbsorption(bar,prior,eff){
+  const avgSell=prior.reduce((a,b)=>a+b.sell,0)/prior.length;
+  const avgBuy=prior.reduce((a,b)=>a+b.buy,0)/prior.length;
+  const avgEff=prior.reduce((a,b)=>a+b.efficiency,0)/prior.length;
+  const closePos=bar.closePos;
+  const lowEff=eff<avgEff*0.72;
+  const buyAbs=bar.sell>=Math.max(avgSell*1.55,0.005)&&bar.sell>bar.buy*1.12&&lowEff&&closePos>=0.60;
+  const sellAbs=bar.buy>=Math.max(avgBuy*1.55,0.005)&&bar.buy>bar.sell*1.12&&lowEff&&closePos<=0.40;
+  if(buyAbs)createZone("BUY",bar,eff);
+  if(sellAbs)createZone("SELL",bar,eff);
+ }
+ function createZone(type,b,eff){
+  const range=Math.max(b.high-b.low,1),width=Math.max(range*0.38,2);
+  const low=type==="BUY"?b.low:b.high-width;
+  const high=type==="BUY"?b.low+width:b.high;
+  const overlap=zones.some(z=>z.status!=="BROKEN"&&z.type===type&&Math.max(low,z.low)<=Math.min(high,z.high)+width*0.5);
+  if(overlap)return;
+  zones.push({id:String(b.minute)+"-"+type,type,low,high,width,createdAt:b.minute,aggrVol:type==="BUY"?b.sell:b.buy,efficiency:eff,retests:0,retestAbsorptions:0,status:"ACTIVE",testing:false,lastRetest:0,brokenAt:0,setup:null,signalUsed:false});
+  if(zones.length>MAX_ZONES)zones=zones.slice(-MAX_ZONES);
+ }
+ function processZonesWithBar(bar,prior){
+  const avgBuy=prior.length?prior.reduce((a,b)=>a+b.buy,0)/prior.length:0;
+  const avgSell=prior.length?prior.reduce((a,b)=>a+b.sell,0)/prior.length:0;
+  const avgEff=prior.length?prior.reduce((a,b)=>a+b.efficiency,0)/prior.length:Infinity;
+  const previous=prior.length?prior[prior.length-1]:null;
+  zones.forEach(z=>{
+   if(z.status==="BROKEN"||bar.minute<=z.createdAt)return;
+   const pad=Math.max(z.width*0.12,0.5);
+   const broken=z.type==="BUY"?bar.close<z.low-pad:bar.close>z.high+pad;
+   if(broken){z.status="BROKEN";z.testing=false;z.brokenAt=bar.minute;z.setup=null;return;}
+   const inside=bar.high>=z.low&&bar.low<=z.high;
+   if(inside&&!z.testing){z.testing=true;z.retests=(z.retests||0)+1;z.lastRetest=bar.minute;}
+   else if(!inside&&z.testing&&(bar.close>z.high+z.width*0.25||bar.close<z.low-z.width*0.25)){z.testing=false;}
+   if(z.setup){
+    const age=bar.minute-z.setup.retestMinute;
+    if(age>8*minuteMs){z.setup=null;}
+    else if(bar.minute>z.setup.retestMinute){
+     const s=z.setup;
+     const confirmed=s.direction==="LONG"
+      ?bar.close>s.trigger&&bar.delta>0&&bar.buy>=bar.sell*1.12&&bar.bigBuyCount>=1&&(!previous||bar.cvd>previous.cvd)
+      :bar.close<s.trigger&&bar.delta<0&&bar.sell>=bar.buy*1.12&&bar.bigSellCount>=1&&(!previous||bar.cvd<previous.cvd);
+     if(confirmed){
+      const sig={id:"SIG-"+bar.minute+"-"+z.id,direction:s.direction,timestamp:bar.minute+minuteMs,price:bar.close,invalidation:s.direction==="LONG"?z.low-pad:z.high+pad,delta:bar.delta,cvd:bar.cvd,bigTradeCount:s.direction==="LONG"?bar.bigBuyCount:bar.bigSellCount,zoneId:z.id,reason:"Ruptura del máximo/mínimo del retesteo + delta/CVD + Big Trade a favor"};
+      signals.push(sig);if(signals.length>MAX_SIGNALS)signals=signals.slice(-MAX_SIGNALS);
+      z.signalUsed=true;z.setup=null;
+     }
+    }
+   }
+   if(inside&&!z.setup&&!z.signalUsed&&prior.length>=BAR_HISTORY){
+    const closePos=bar.closePos;
+    const inefficient=bar.efficiency<avgEff*0.95;
+    const buyRetest=z.type==="BUY"&&bar.delta<0&&bar.sell>=Math.max(avgSell*1.15,0.005)&&bar.sell>=bar.buy*1.10&&bar.bigSellCount>=1&&inefficient&&closePos>=0.48&&bar.close>=z.low-pad;
+    const sellRetest=z.type==="SELL"&&bar.delta>0&&bar.buy>=Math.max(avgBuy*1.15,0.005)&&bar.buy>=bar.sell*1.10&&bar.bigBuyCount>=1&&inefficient&&closePos<=0.52&&bar.close<=z.high+pad;
+    if(buyRetest||sellRetest){
+     z.retestAbsorptions=(z.retestAbsorptions||0)+1;
+     z.setup={direction:buyRetest?"LONG":"SHORT",trigger:buyRetest?bar.high:bar.low,retestMinute:bar.minute,retestLow:bar.low,retestHigh:bar.high};
+    }
+   }
+  });
+ }
+ function addTrade(x){
+  const p=Number(x.p),q=Number(x.q),t=Number(x.T),isBuy=!x.m;
+  if(!Number.isFinite(p)||!Number.isFinite(q)||!Number.isFinite(t))return;
+  const threshold=bigTradeThreshold,isBig=q>=threshold;
+  if(isBuy){buy+=q;cvd+=q;if(isBig)bigBuySession+=q;}else{sell+=q;cvd-=q;if(isBig)bigSellSession+=q;}
+  updateBigThreshold(q);
+  groups++;lastPrice=p;
+  const trade={time:t,id:x.a??"",firstId:x.f??"",lastId:x.l??"",price:p,qty:q,side:isBuy?"BUY":"SELL",buyerIsMaker:!!x.m,isBig,threshold,cvd};
+  if(isBig){engine2BigTrades.push(trade);if(engine2BigTrades.length>10000)engine2BigTrades.shift();addBigTradeMarker(trade);renderStrongAbs();}
+  makeBar(t,p,q,isBuy,isBig);
+  if(currentBar){updateLiveChart(currentBar);$("engine2Delta").textContent=(currentBar.delta>0?"+":"")+fmt(currentBar.delta);$("engine2Delta").className="value "+(currentBar.delta>0?"positive":currentBar.delta<0?"negative":"");}
+  windowTrades.push(trade);const cutoff=Date.now()-15*minuteMs;while(windowTrades.length&&windowTrades[0].time<cutoff)windowTrades.shift();
+  if(recording&&rawTrades.length<MAX_RAW_TRADES)rawTrades.push(trade);
+  if(recording&&rawTrades.length>=MAX_RAW_TRADES){recording=false;$("connectionNote").textContent="Límite de 100.000 mensajes alcanzado. Exporta el CSV y reinicia la grabación.";}
+  $("price").textContent=p.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  $("lastTime").textContent="Última operación: "+new Date(t).toLocaleTimeString();
+  renderTotals();
+  recent.unshift({side:isBuy?"COMPRA":"VENTA",price:p,qty:q,isBig});if(recent.length>25)recent.pop();
+  renderTape();draw();
+ }
+ function renderTape(){
+  $("tape").replaceChildren();
+  recent.forEach(tr=>{const row=document.createElement("div");row.className="trade";const s=document.createElement("strong");s.textContent=tr.side+(tr.isBig?" · BIG":"");s.className=tr.side==="COMPRA"?"buy":"sell";const p=document.createElement("span");p.textContent=tr.price.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});const q=document.createElement("span");q.textContent=fmt(tr.qty);row.append(s,p,q);$("tape").append(row);});
+ }
+ function resizeCanvas(){if(chart&&chartHost)chart.applyOptions({width:chartHost.clientWidth});}
+ function draw(){if(currentBar)updateLiveChart(currentBar);}
+ function csvEscape(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
+ function toCsv(headers,rows){return "\uFEFF"+[headers,...rows].map(r=>r.map(csvEscape).join(",")).join("\r\n");}
+ function exportPayload(kind){
+  const files=[];
+  const tradeHeaders=["event_time_utc","agg_trade_id","first_trade_id","last_trade_id","price_usdt","quantity_btc","quote_quantity_usdt","aggressor_side","buyer_is_market_maker","is_big_aggtrade","big_trade_threshold_btc","cvd_btc"];
+  const barHeaders=["bar_time_utc","open_usdt","high_usdt","low_usdt","close_usdt","buy_volume_btc","sell_volume_btc","delta_btc","big_buy_btc","big_sell_btc","big_buy_count","big_sell_count","trade_count","cvd_btc","efficiency"];
+  const zoneHeaders=["zone_id","zone_type","created_at_utc","low_usdt","high_usdt","status","retests","retest_absorptions","aggressive_volume_btc","efficiency","pending_setup","trigger_usdt","signal_used","broken_at_utc"];
+  const signalHeaders=["signal_id","direction","timestamp_utc","price_usdt","invalidation_usdt","delta_btc","cvd_btc","big_trade_count","zone_id","confirmation_reason"];
+  if(kind==="trades")files.push({name:"BTCUSDT_aggTrades.csv",csv:toCsv(tradeHeaders,rawTrades.map(t=>[new Date(t.time).toISOString(),t.id,t.firstId,t.lastId,t.price,t.qty,(t.price*t.qty).toFixed(8),t.side,t.buyerIsMaker,t.isBig,t.threshold,t.cvd]))});
+  if(kind==="bars")files.push({name:"BTCUSDT_velas_1m.csv",csv:toCsv(barHeaders,completedBars.map(b=>[new Date(b.minute).toISOString(),b.open,b.high,b.low,b.close,b.buy,b.sell,b.delta,b.bigBuy,b.bigSell,b.bigBuyCount,b.bigSellCount,b.tradeCount,b.cvd,b.efficiency]))});
+  if(kind==="zones")files.push({name:"BTCUSDT_zonas_absorcion.csv",csv:toCsv(zoneHeaders,zones.map(z=>[z.id,z.type,new Date(z.createdAt).toISOString(),z.low,z.high,z.status,z.retests,z.retestAbsorptions,z.aggrVol,z.efficiency,z.setup?z.setup.direction:"",z.setup?z.setup.trigger:"",z.signalUsed,z.brokenAt?new Date(z.brokenAt).toISOString():""]))});
+  if(kind==="signals")files.push({name:"BTCUSDT_senales.csv",csv:toCsv(signalHeaders,signals.map(s=>[s.id,s.direction,new Date(s.timestamp).toISOString(),s.price,s.invalidation,s.delta,s.cvd,s.bigTradeCount,s.zoneId,s.reason]))});
+  if(kind==="all"){
+   const h=["record_type","timestamp_utc","id","direction_or_side","price_usdt","quantity_btc","quote_quantity_usdt","buyer_is_market_maker","is_big_aggtrade","cvd_btc","open_usdt","high_usdt","low_usdt","close_usdt","buy_volume_btc","sell_volume_btc","delta_btc","big_buy_btc","big_sell_btc","efficiency","zone_id","zone_type","zone_status","zone_low_usdt","zone_high_usdt","retests","retest_absorptions","signal_price_usdt","invalidation_usdt","confirmation_reason"];
+   const rows=[];
+   rawTrades.forEach(t=>rows.push(["TRADE",new Date(t.time).toISOString(),t.id,t.side,t.price,t.qty,(t.price*t.qty).toFixed(8),t.buyerIsMaker,t.isBig,t.cvd]));
+   completedBars.forEach(b=>rows.push(["CANDLE_1M",new Date(b.minute).toISOString(),"","", "","","","","",b.cvd,b.open,b.high,b.low,b.close,b.buy,b.sell,b.delta,b.bigBuy,b.bigSell,b.efficiency]));
+   zones.forEach(z=>rows.push(["ZONE",new Date(z.createdAt).toISOString(),"",z.type,"","","","","","","","","","","","","","","",z.efficiency,z.id,z.type,z.status,z.low,z.high,z.retests,z.retestAbsorptions]));
+   signals.forEach(s=>rows.push(["SIGNAL",new Date(s.timestamp).toISOString(),s.id,s.direction,s.price,"","","","",s.cvd,"","","","","","",s.delta,"","","",s.zoneId,"","","","","","",s.price,s.invalidation,s.reason]));
+   files.push({name:"BTCUSDT_ORDER_FLOW_COMPLETO.csv",csv:toCsv(h,rows)});
+  }
+  return files;
+ }
+ async function saveCsvFile(file){
+  const blob=new Blob([file.csv],{type:"text/csv;charset=utf-8"});
+  const f=new File([blob],file.name,{type:"text/csv;charset=utf-8"});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
+   try{await navigator.share({files:[f],title:"BTC Order Flow Analyzer CSV",text:"Datos exportados desde BTC Order Flow Analyzer"});$("exportNote").textContent="CSV enviado a la hoja Compartir. Elige Guardar en Archivos.";return;}
+   catch(e){if(e&&e.name==="AbortError"){$("exportNote").textContent="Compartir cancelado.";return;}}
+  }
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  $("exportNote").textContent="Descarga CSV solicitada. Revisa Archivos/Descargas en Safari.";
+ }
+ async function exportSelected(){
+  const kind=$("exportType").value;if(!hasExportData(kind)){alert("Todavía no hay datos para exportar en esta categoría.");return;}
+  const files=exportPayload(kind);if(!files.length)return;
+  $("exportCsv").disabled=true;$("exportNote").textContent="Preparando CSV…";
+  try{for(const f of files)await saveCsvFile(f);}catch(e){$("exportNote").textContent="No se pudo completar la exportación. Intenta de nuevo o selecciona otra categoría.";}
+  finally{renderWindowStats();}
+ }
+ function connect(){
+  manualClose=false;if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
+  clearTimeout(retry);setStatus("disconnected","Conectando…");$("connectionNote").textContent="Abriendo WebSocket público de Binance Futures…";
+  try{ws=new WebSocket(URL);}catch(e){scheduleRetry();return;}
+  ws.onopen=()=>{retryDelay=1500;setStatus("connected","En directo");$("connectionNote").textContent="Conectado. Acumulando operaciones reales desde este momento.";};
+  ws.onmessage=ev=>{try{const d=JSON.parse(ev.data);if(d.e==="aggTrade")addTrade(d);}catch(e){}};
+  ws.onerror=()=>setStatus("disconnected","Error de conexión");
+  ws.onclose=()=>{setStatus("disconnected","Desconectado");if(!manualClose){$("connectionNote").textContent="Conexión interrumpida. Intentando reconectar…";scheduleRetry();}};
+ }
+ function scheduleRetry(){clearTimeout(retry);if(manualClose)return;retry=setTimeout(connect,retryDelay);retryDelay=Math.min(retryDelay*2,15000);}
+ $("connect").addEventListener("click",connect);
+ $("clearZones").addEventListener("click",()=>{if(!confirm("¿Borrar todas las zonas y sus setups guardados?"))return;zones=[];persistZones();renderZones();renderSignals();});
+ $("clearSignals").addEventListener("click",()=>{if(!confirm("¿Borrar el historial de señales?"))return;signals=[];persistSignals();renderSignals();});
+ $("recordToggle").addEventListener("click",()=>{if(!recording&&rawTrades.length>=MAX_RAW_TRADES){$("connectionNote").textContent="Límite alcanzado. Exporta el CSV y pulsa Reiniciar para iniciar una nueva muestra.";return;}recording=!recording;renderWindowStats();});
+ $("exportCsv").addEventListener("click",exportSelected);
+ $("exportType").addEventListener("change",renderWindowStats);
+ $("reset").addEventListener("click",()=>{
+  buy=0;sell=0;groups=0;lastPrice=0;cvd=0;bigBuySession=0;bigSellSession=0;bigTradeThreshold=0.01;tradeSizeSample.length=0;
+  levels.clear();recent.length=0;windowTrades.length=0;rawTrades.length=0;currentBar=null;completedBars.length=0;engine2Bars.length=0;strongAbsZones.length=0;engine2BigTrades.length=0;bigTradeMarkers.length=0;if(bigTradeMarkerApi)bigTradeMarkerApi.setMarkers([]);renderStrongAbs();$("engine2Delta").textContent="0.000000";recording=true;
+  zones.forEach(z=>{z.setup=null;z.testing=false;});persistZones();
+  renderTotals();renderTape();renderZones();renderSignals();$("price").textContent="—";$("lastTime").textContent="Esperando operaciones reales…";draw();
+ });
+ window.addEventListener("resize",resizeCanvas);
+ setInterval(()=>{
+  if(currentBar&&Date.now()>currentBar.minute+minuteMs+1800){const b=currentBar;currentBar=null;finalizeBar(b);}
+  renderWindowStats();renderSignals();
+ },1000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&(!ws||ws.readyState===WebSocket.CLOSED))connect();});
+ renderZones();renderSignals();renderTotals();initLiveChart();connect();
+})();
+
+</script>
+</body>
+</html>
